@@ -1,0 +1,18 @@
+# OpenTelemetry Collector: a aplicação envia os traces para cá (OTLP/HTTP) e só o
+# Collector exporta para o backend. É o ponto onde se decide o que sai e para onde.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  otlp_http/jaeger:
+    endpoint: http://jaeger:4318
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http/jaeger]

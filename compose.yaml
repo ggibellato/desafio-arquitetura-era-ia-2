@@ -33,6 +33,17 @@ services:
     ports:
       - "16686:16686"
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otel/collector.yaml"]
+    volumes:
+      # A pasta, não o arquivo: uma montagem de arquivo único fica presa ao arquivo antigo
+      # quando um editor o substitui (salvar = criar um arquivo novo).
+      - ./otel:/etc/otel:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+
   app:
     build: ./app
     env_file:
@@ -41,7 +52,7 @@ services:
     environment:
       APP_ENV: production
       DATABASE_URL: postgresql://vereda:vereda@postgres:5432/vereda
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
       interval: 2s
@@ -54,7 +65,7 @@ services:
         condition: service_healthy
       hr-fake:
         condition: service_healthy
-      jaeger:
+      otel-collector:
         condition: service_started
 
   edge:
