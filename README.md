@@ -49,7 +49,27 @@ Subida em `production` e em `development` e o comando do gate: pendentes.
 
 ## Observabilidade
 
-Pendente.
+A aplicação exporta os traces por OTLP/HTTP para o `otel-collector` (configuração em [`otel/collector.yaml`](otel/collector.yaml)), e só o Collector exporta para o Jaeger. Interface em `http://localhost:16686`, serviço `vereda-assistant`; pela API:
+
+```bash
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=20"
+```
+
+Cada `/ask` gera um trace com raiz `ask`, que traz `app.tenant_id` e `app.origin` (`exact_cache`, `semantic_cache` ou `model`), e um span por etapa abaixo dela:
+
+| Span | O que mede | Atributos principais |
+|---|---|---|
+| `cache.exact_lookup` | consulta ao cache exato | `app.cache.hit` |
+| `embeddings text-embedding-fake` | embedding da pergunta (chamada ao provider) | `gen_ai.request.model`, `gen_ai.usage.input_tokens` |
+| `cache.semantic_lookup` | consulta ao cache semântico | `app.cache.hit`, `app.cache.best_similarity` |
+| `hr.get_employee` | dados do colaborador no RH (só em pergunta pessoal) | `http.response.status_code` |
+| `retrieval.search` | busca de trechos da empresa | `app.retrieval.chunks`, `app.retrieval.doc_ids` |
+| `chat gpt-fake-large` | chamada ao modelo | `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` |
+| `cache.exact_store`, `cache.semantic_store` | gravação da resposta nos caches | — |
+
+Uma resposta servida do cache para no primeiro span de cache com `app.cache.hit = true` e não tem span `chat`. Os valores `gen_ai.usage.*` são os do `usage` devolvido pelo provider e batem com `input_tokens`, `output_tokens` e `cached_tokens` de `curl -s "localhost:8090/admin/calls?last=5"`. Nomes e motivos em [ADR 0001](docs/adr/0001-politica-de-telemetria.md).
+
+Captura de conteúdo por ambiente e redação de CPF e salário: pendente.
 
 ## Gate e CI
 
