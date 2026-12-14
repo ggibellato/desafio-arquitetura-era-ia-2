@@ -58,24 +58,29 @@ def ask(body: AskRequest,
         telemetry.capture(span, "app.employee_id", x_employee_id or "")
         telemetry.capture(span, "app.question", question)
 
-        cached = cache.get_exact(tenant_id, question)
-        if cached is not None:
-            span.set_attribute("app.origin", "exact_cache")
-            telemetry.capture(span, "app.answer", cached.get("answer", ""))
-            return {**cached, "origin": "exact_cache"}
+        # Uma resposta sobre a situação do próprio colaborador vale só para ele e só enquanto o RH
+        # não muda: nunca é lida nem gravada nos caches. Ver docs/adr/0002-chave-e-politica-do-cache.md.
+        personal = bool(x_employee_id) and hr.is_personal(question)
+        span.set_attribute("app.personal", personal)
+
+        if not personal:
+            cached = cache.get_exact(tenant_id, question)
+            if cached is not None:
+                span.set_attribute("app.origin", "exact_cache")
+                telemetry.capture(span, "app.answer", cached.get("answer", ""))
+                return {**cached, "origin": "exact_cache"}
 
         embedding = llm.embed([question])[0]
-        semantic = cache.get_semantic(tenant_id, embedding)
-        if semantic is not None:
-            response, similarity = semantic
-            span.set_attribute("app.origin", "semantic_cache")
-            span.set_attribute("app.semantic_similarity", similarity)
-            telemetry.capture(span, "app.answer", response.get("answer", ""))
-            return {**response, "origin": "semantic_cache"}
+        if not personal:
+            semantic = cache.get_semantic(tenant_id, embedding)
+            if semantic is not None:
+                response, similarity = semantic
+                span.set_attribute("app.origin", "semantic_cache")
+                span.set_attribute("app.semantic_similarity", similarity)
+                telemetry.capture(span, "app.answer", response.get("answer", ""))
+                return {**response, "origin": "semantic_cache"}
 
-        employee = None
-        if x_employee_id and hr.is_personal(question):
-            employee = hr.get_employee(tenant_id, x_employee_id)
+        employee = hr.get_employee(tenant_id, x_employee_id) if personal else None
         chunks = retrieval.search(tenant_id, embedding)
         messages = build_messages(tenant_id, question, chunks, employee)
         text, usage = llm.chat(messages)
@@ -86,8 +91,9 @@ def ask(body: AskRequest,
                    if doc_id in titles]
         response = {"answer": answer, "sources": sources}
 
-        cache.put_exact(tenant_id, question, response)
-        cache.put_semantic(tenant_id, question, embedding, response)
+        if not personal:
+            cache.put_exact(tenant_id, question, response)
+            cache.put_semantic(tenant_id, question, embedding, response)
 
         span.set_attribute("app.origin", "model")
         telemetry.capture(span, "app.answer", answer)
