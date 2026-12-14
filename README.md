@@ -36,7 +36,21 @@ A suíte roda contra o ambiente do compose, sempre pela borda (`localhost:8000`)
 
 O formato dos itens está documentado no início de `evals/run.py`. A suíte assume um ambiente recém-subido com `docker compose down -v` e restaura os documentos e os dados do `hr-fake` que altera. A suíte (e o gate) rodam com a aplicação em `production`: em `development` o item que confere a ausência de conteúdo nos traces de produção sai `ERROR`, porque essa política não pode ser avaliada em outro ambiente.
 
-Subida em `production` e em `development` e o comando do gate: pendentes.
+Ambientes. O comando de subida acima sobe a aplicação em `production`, sem conteúdo nos traces. Para o suporte investigar uma reclamação, suba em `development`, que põe no trace as mensagens enviadas ao modelo (system, com a data e a hora atuais, e user), a pergunta, a resposta e o id do colaborador:
+
+```bash
+docker compose -f compose.yaml -f compose.development.yaml up -d --wait
+```
+
+Para voltar a `production`:
+
+```bash
+docker compose up -d --wait
+```
+
+Os dois comandos recriam só o container da aplicação. O ambiente de cada trace aparece no Jaeger no atributo de recurso `deployment.environment.name`. Mudar `APP_ENV` no `.env` não troca o ambiente: o valor de `environment:` no `compose.yaml` tem precedência sobre o `env_file`.
+
+Comando do gate: pendente.
 
 ## Incidentes
 
@@ -69,7 +83,21 @@ Cada `/ask` gera um trace com raiz `ask`, que traz `app.tenant_id` e `app.origin
 
 Uma resposta servida do cache para no primeiro span de cache com `app.cache.hit = true` e não tem span `chat`. Os valores `gen_ai.usage.*` são os do `usage` devolvido pelo provider e batem com `input_tokens`, `output_tokens` e `cached_tokens` de `curl -s "localhost:8090/admin/calls?last=5"`. Nomes e motivos em [ADR 0001](docs/adr/0001-politica-de-telemetria.md).
 
-Captura de conteúdo por ambiente e redação de CPF e salário: pendente.
+Captura de conteúdo, decidida pelo ambiente num lugar só (`CAPTURE_CONTENT` em `app/assistant/config.py`, aplicado por `telemetry.capture`):
+
+| Atributo | Span | `production` | `development` |
+|---|---|---|---|
+| `app.tenant_id`, `app.origin` | `ask` | sim | sim |
+| `gen_ai.*` de modelo e tokens | `chat`, `embeddings` | sim | sim |
+| `gen_ai.input.messages` (system e user) | `chat gpt-fake-large` | não | sim |
+| `app.question`, `app.answer` | `ask` | não | sim |
+| `app.employee_id` | `ask` | não | sim |
+
+Redação no Collector, nos dois ambientes: o processador `transform/redact_pii` (em [`otel/collector.yaml`](otel/collector.yaml)) substitui, nos valores de todos os atributos de span e de evento, o CPF (`999.999.999-99` → `[CPF REDIGIDO]`), o valor depois do rótulo `Salário:` e qualquer valor em reais com separador de milhar. Em `development`, o suporte vê a mensagem que o modelo recebeu com `CPF: [CPF REDIGIDO]` e `Salário: [SALÁRIO REDIGIDO]`. Conferência:
+
+```bash
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -oE '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|4\.850,00|3\.200,00|7\.400,00|5\.950,00' | wc -l   # 0
+```
 
 ## Gate e CI
 

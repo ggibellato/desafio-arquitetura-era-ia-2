@@ -53,7 +53,7 @@ ask app.prompt ['CPF: 999.999.999-99', 'Salário: R$ 9.999,99']
 
 ## Correção
 
-ADR: a definir (política de telemetria, com captura por ambiente e redação).
+[ADR 0001 — Política de telemetria](../adr/0001-politica-de-telemetria.md). A aplicação só põe conteúdo (mensagens enviadas ao modelo, pergunta, resposta) e o id do colaborador no trace em `development` (`CAPTURE_CONTENT` em `app/assistant/config.py`); em `production`, o trace fica com a empresa, a origem e os atributos `gen_ai.*`. Em qualquer ambiente, o processador `transform/redact_pii` do Collector redige CPF e salário nos valores de todos os atributos antes de exportar para o Jaeger. `development` sobe com `compose.development.yaml`.
 
 ## Itens da suíte
 

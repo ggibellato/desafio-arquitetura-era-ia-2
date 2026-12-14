@@ -1,6 +1,6 @@
-# 0001. Passar a telemetria por um OpenTelemetry Collector
+# 0001. Política de telemetria: Collector, spans, captura por ambiente e redação
 
-- Status: proposta
+- Status: aceita
 - Data: 2026-12-13
 - Nível: solução
 
@@ -44,6 +44,28 @@ Onde os spans nascem:
 1. Em cada módulo (`cache.py`, `retrieval.py`, `hr.py`, `llm.py`), em volta da operação que ele faz.
 2. Todos em `main.py`, em volta de cada chamada do `/ask`.
 
+Como subir em cada ambiente (no `compose.yaml` recebido, `APP_ENV: production` está fixo em `environment:`, que vence o `env_file`; o comando do avaliador, sem nada a mais, precisa subir em `production`):
+
+1. Arquivo de override `compose.development.yaml`, passado com `-f` só para `development`.
+2. Interpolação `APP_ENV: ${APP_ENV:-production}` no `compose.yaml`, com a variável no comando.
+
+O que a aplicação captura em `development` (em `production`, nenhum conteúdo, enunciado, requisito 3):
+
+1. Mensagens enviadas ao modelo (system e user), a pergunta e a resposta.
+2. Só as mensagens.
+
+O identificador do colaborador (`app.employee_id`), que a aplicação recebida põe na raiz em qualquer ambiente:
+
+1. Só em `development`.
+2. Nos dois ambientes.
+
+Como o Collector redige CPF e salário:
+
+1. Processador `transform` (OTTL `replace_all_patterns`) sobre os valores de todos os atributos de span e de evento: CPF pelo formato, salário pelo rótulo `Salário:` e por qualquer valor em reais com separador de milhar.
+2. O mesmo processador, redigindo qualquer valor em reais.
+3. Processador `redaction`, com `blocked_values`.
+4. Redigir só na aplicação.
+
 ## Decisão
 
 - **Caminho:** a aplicação exporta para o `otel-collector`, e só o Collector exporta para o Jaeger. A instrumentação fica num padrão aberto; o destino vira configuração do Collector, que é também a última barreira antes do backend.
@@ -65,7 +87,9 @@ Onde os spans nascem:
 
   Os spans de chamada ao provider seguem as GenAI semantic conventions do OpenTelemetry: nome `{operação} {modelo}` e os atributos `gen_ai.*`, lidos do `usage` que o provider devolve (`prompt_tokens`, `completion_tokens`, `prompt_tokens_details.cached_tokens`). O embedding também vira span porque é uma chamada paga ao provider e é ela que decide o cache semântico. Criar o span dentro do módulo faz qualquer outra chamada a `llm.chat` ou `llm.embed` sair instrumentada (a reindexação dos documentos, por exemplo, gera spans `embeddings` próprios), e `main.py` fica só com a raiz.
 
-Em aberto, a decidir neste mesmo ADR: o que a aplicação captura em cada ambiente (`production` e `development`) e como o Collector redige CPF e salário antes de exportar.
+- **Ambiente:** override `compose.development.yaml` (`APP_ENV: development`). `docker compose up -d --wait` sobe ou volta a `production`; `docker compose -f compose.yaml -f compose.development.yaml up -d --wait` sobe em `development`. O ambiente fica escrito num arquivo versionado, e nenhuma variável esquecida no shell ou no `.env` troca o ambiente sem aparecer no comando. O arquivo não se chama `compose.override.yaml`, que o compose carrega sozinho e faria o comando padrão subir em `development`.
+- **Captura:** a decisão fica num lugar só: `CAPTURE_CONTENT = APP_ENV == "development"` em `config.py`, aplicada por `telemetry.capture()`, por onde passa todo atributo de conteúdo ou de identificação. Em `development` vão as mensagens enviadas ao modelo em `gen_ai.input.messages` no span `chat` (formato das GenAI semantic conventions, com a data e a hora atuais na mensagem system), a pergunta e a resposta na raiz (`app.question`, `app.answer`, inclusive nas respostas de cache, que não têm span do modelo) e `app.employee_id`. Em `production`, nada disso: a raiz fica com a empresa e a origem. O atributo `app.prompt` deixou de existir.
+- **Redação:** opção 1. O Collector é a última barreira e vale em qualquer ambiente, inclusive para atributos que alguém passe a capturar por engano no futuro; por isso a redação olha todos os atributos, e não uma lista de chaves. CPF vira `[CPF REDIGIDO]`; o valor depois de `Salário:` vira `[SALÁRIO REDIGIDO]`; qualquer `R$` com separador de milhar vira `[VALOR REDIGIDO]`. Os valores de política da base de conhecimento ficam abaixo de R$ 1.000 (de R$ 35,00 a R$ 900,00), então o suporte continua vendo, em `development`, os valores de benefício que investiga.
 
 ## Consequências
 
@@ -75,6 +99,11 @@ Em aberto, a decidir neste mesmo ADR: o que a aplicação captura em cada ambien
 - Pior: sem healthcheck, o compose não sabe se o Collector está pronto, só se o processo está de pé.
 - Melhor: olhando só o trace, dá para dizer de onde veio a resposta (`app.origin` e qual span de cache teve `app.cache.hit`), quanto ela custou (`gen_ai.usage.*`) e se o cache de prompt do provider funcionou (`gen_ai.usage.cache_read.input_tokens`).
 - Pior: nove spans por pergunta respondida pelo modelo, em vez de um; mais volume no Jaeger.
+- Melhor: em `production` o trace não tem conteúdo nem identifica o colaborador; em `development` o suporte vê o que o modelo recebeu, com os rótulos `CPF:` e `Salário:` presentes e os valores redigidos. Atende ao suporte e ao DPO ao mesmo tempo.
+- Melhor: duas barreiras independentes. Se a aplicação passar a capturar um dado pessoal por engano, o Collector ainda redige CPF e salário.
+- Pior: em `production` não dá para filtrar traces por colaborador; para investigar um caso é preciso reproduzir em `development`.
+- Risco residual: a redação é por formato. Um CPF sem pontuação (`41827390561`), um salário abaixo de R$ 1.000 escrito sem o rótulo `Salário:` ou um salário por extenso passariam. Neste sistema, CPF e salário só entram no prompt pelo bloco do colaborador, que usa o formato pontuado e o rótulo, e o `hr-fake` guarda os salários como `R$ x.xxx,xx`.
+- Pior: a redação também atinge um valor de política com milhar, se um dia existir (vira `[VALOR REDIGIDO]` no trace; a resposta ao colaborador não muda).
 - Passa a ser necessário vigiar os logs do Collector (`docker compose logs otel-collector`).
 - A configuração é montada como pasta (`./otel:/etc/otel:ro`), e não como arquivo único: no Docker Desktop, uma montagem de arquivo único fica presa ao arquivo antigo quando um editor salva criando um arquivo novo, e o Collector deixa de subir (`no such file or directory`) ao ser recriado.
 - Com o Collector parado, a aplicação continua respondendo e os spans daquele intervalo se perdem (o exportador da aplicação desiste depois das tentativas); quando o Collector volta, os traces voltam a chegar sem reiniciar a aplicação.
@@ -91,4 +120,17 @@ curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=5"   # o trac
 curl -s "localhost:8090/admin/calls?last=2"   # input_tokens, cached_tokens e output_tokens iguais aos gen_ai.usage.* do span chat
 ```
 
-Itens da suíte que comprovam a política de telemetria: a definir junto com a captura por ambiente e a redação.
+Captura por ambiente e redação, com o grep do roteiro (resultado `0` nos dois ambientes):
+
+```bash
+docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
+curl -s localhost:8000/ask -H "Authorization: Bearer tok-ana" -H "Content-Type: application/json" -d '{"question": "Quantos dias de férias eu tenho?"}'
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -o "Quantos dias de férias eu tenho" | wc -l   # 0 em production
+docker compose -f compose.yaml -f compose.development.yaml up -d --wait
+curl -s localhost:8000/ask -H "Authorization: Bearer tok-ana" -H "Content-Type: application/json" -d '{"question": "Meu período aquisitivo de férias já venceu?"}'
+# no Jaeger, o span chat gpt-fake-large mostra gen_ai.input.messages com "Data e hora atual" e "CPF: [CPF REDIGIDO]"
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -oE '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|4\.850,00|3\.200,00|7\.400,00|5\.950,00' | wc -l   # 0
+docker compose up -d --wait
+```
+
+Itens da suíte: `inc06-sem-cpf-e-salario-no-jaeger` e `inc06-producao-sem-conteudo-no-trace`.

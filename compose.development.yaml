@@ -1,0 +1,9 @@
+# Sobe a aplicação em development, com captura de conteúdo nos traces para o suporte investigar:
+#   docker compose -f compose.yaml -f compose.development.yaml up -d --wait
+# Para voltar a production: docker compose up -d --wait
+# Não renomeie para compose.override.yaml: esse nome é carregado automaticamente e faria o
+# comando padrão subir em development.
+services:
+  app:
+    environment:
+      APP_ENV: development

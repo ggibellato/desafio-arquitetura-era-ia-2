@@ -19,3 +19,9 @@ def setup() -> None:
 
 
 tracer = trace.get_tracer("assistant")
+
+
+def capture(span: trace.Span, key: str, value) -> None:
+    """Atributo de conteúdo ou de identificação: só entra no trace quando o ambiente permite."""
+    if config.CAPTURE_CONTENT:
+        span.set_attribute(key, value)
