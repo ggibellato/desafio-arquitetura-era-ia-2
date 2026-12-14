@@ -81,7 +81,7 @@ A conta bate com a fatura do relato. Com 1.408 dos ~1.650 tokens lidos do cache 
 
 ## Correção
 
-ADR: a definir (estrutura do prompt para o cache do provider).
+[ADR 0003 — Estrutura do prompt](../adr/0003-estrutura-do-prompt.md). `prompt.system_prompt()` passa a montar o manual fixo primeiro e a data e a hora atuais no fim da mensagem system. O prefixo comum entre chamadas passa a ser o manual inteiro: na segunda chamada do passo de verificação, `cached_tokens` foi de 0 para 1.408 e o custo de US$ 0,0045175 para US$ 0,0013495. O modelo continua recebendo a data e a hora em toda chamada.
 
 ## Itens da suíte
 
