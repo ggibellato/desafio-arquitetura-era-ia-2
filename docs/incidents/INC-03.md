@@ -78,7 +78,7 @@ Respostas guardadas:
 
 ## Correção
 
-ADR: a definir (invalidação de derivados quando a base muda).
+[ADR 0004 — O índice e as respostas guardadas acompanham a base](../adr/0004-invalidacao-dos-derivados.md). `knowledge.reindex()` passa a apagar os trechos de documentos removidos (o resultado informa `removed`) e, sempre que indexa ou remove algum documento, chama `cache.invalidate_tenant()`, que apaga as respostas guardadas daquela empresa nos caches exato e semântico. A outra empresa e as republicações sem mudança não são afetadas.
 
 ## Itens da suíte
 
