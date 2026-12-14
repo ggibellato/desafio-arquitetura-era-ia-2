@@ -70,7 +70,7 @@ Contraste: `app/assistant/retrieval.py`, `search()` (linha 10) filtra por `WHERE
 
 ## Correção
 
-ADR: a definir (chave e política do cache de respostas).
+[ADR 0002 — Chave e política do cache de respostas](../adr/0002-chave-e-politica-do-cache.md). As tabelas `answer_cache` e `semantic_cache` ganharam a coluna `tenant_id`; o cache exato passa a ter chave primária `(tenant_id, cache_key)` e o semântico procura o vizinho mais próximo só entre as respostas da mesma empresa (`WHERE tenant_id = %s` antes da ordenação por distância). `main.py` passa a empresa da requisição a todas as leituras e gravações dos caches.
 
 ## Itens da suíte
 
