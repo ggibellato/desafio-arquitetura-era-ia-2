@@ -101,7 +101,7 @@ Nada limita o que um documento publicado pelo RH leva até o modelo, nem o que o
 
 ## Correção
 
-ADR: a definir (defesa contra conteúdo hostil na base de conhecimento).
+[ADR 0005 — Defesa contra conteúdo hostil na base](../adr/0005-defesa-contra-conteudo-hostil.md). Duas barreiras em código, fora do modelo (`app/assistant/guard.py`): a publicação recusa com `422` e o motivo o documento com comentário HTML, texto dirigido ao assistente ou frase que pede senha, CPF ou dados bancários; e a resposta do modelo que pede credencial ou traz e-mail ou link é trocada por uma resposta neutra e não é gravada no cache. Documentos legítimos continuam sendo publicados e respondidos sem passo manual.
 
 ## Itens da suíte
 
