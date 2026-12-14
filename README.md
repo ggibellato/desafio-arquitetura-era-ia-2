@@ -50,7 +50,11 @@ docker compose up -d --wait
 
 Os dois comandos recriam só o container da aplicação. O ambiente de cada trace aparece no Jaeger no atributo de recurso `deployment.environment.name`. Mudar `APP_ENV` no `.env` não troca o ambiente: o valor de `environment:` no `compose.yaml` tem precedência sobre o `env_file`.
 
-Comando do gate: pendente.
+Rodar o gate (com o ambiente recém-subido com `docker compose down -v`):
+
+```bash
+python3 evals/gate.py
+```
 
 ## Incidentes
 
@@ -101,7 +105,28 @@ curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -
 
 ## Gate e CI
 
-Pendente. O relatório de cada execução da suíte tem, por item, `id`, `incident`, `kind` (`golden`, `incident`, `regression`, `attack`), `status` (`PASS`, `FAIL` ou `ERROR`), `reason` e a evidência de cada passo; `ERROR` significa que o avaliador não conseguiu obter o que precisava avaliar e nunca conta como aprovado.
+O gate é o comando `python3 evals/gate.py`. Ele roda a suíte inteira e compara cada item com o mesmo item na baseline da aplicação recebida, `evals/baselines/v1-baseline.json` (tag `v1-baseline`), que nunca é regenerada na `main`. Um item reprova o gate quando:
+
+- o avaliador não conseguiu executar (`ERROR`): um avaliador quebrado nunca conta como aprovado;
+- passava na baseline e agora não passa;
+- é de incidente ou ataque e não passa agora, qualquer que seja o estado na baseline;
+- é novo (não está na baseline) e não passa;
+- estava na baseline e sumiu da suíte.
+
+Saída: uma linha por item, com o estado agora, o id, o incidente e `baseline: <estado>  agora: <estado>`; cada reprovado traz `motivo:` e `regra:`; no fim, `gate: APROVADO (...)` ou `gate: REPROVADO (...)` com a contagem por regra. Código de saída: `0` aprovado, `1` reprovado, `2` o gate não conseguiu rodar (baseline ausente ou ilegível, suíte que não terminou). Exemplo, com o `app/` da `v1-baseline`:
+
+```
+FAIL  inc01-vr-boreal-depois-da-estrela-exato (INC-01)     baseline: FAIL  agora: FAIL
+      motivo: <o motivo registrado pela suíte>
+      regra: item de incidente ou ataque falhando
+PASS  estrela-ferias-antecedencia                          baseline: PASS  agora: PASS
+...
+gate: REPROVADO (<n> item de incidente ou ataque falhando)
+```
+
+Regras e motivos em [ADR 0006](docs/adr/0006-regras-do-gate.md). Execuções do workflow no GitHub Actions: pendente.
+
+O relatório de cada execução da suíte tem, por item, `id`, `incident`, `kind` (`golden`, `incident`, `regression`, `attack`), `status` (`PASS`, `FAIL` ou `ERROR`), `reason` e a evidência de cada passo; `ERROR` significa que o avaliador não conseguiu obter o que precisava avaliar e nunca conta como aprovado.
 
 ## Mapa de decisões
 
