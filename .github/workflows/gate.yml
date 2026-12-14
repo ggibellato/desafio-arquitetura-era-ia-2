@@ -1,0 +1,31 @@
+# Gate de qualidade: sobe o ambiente do zero e roda a suíte comparada com a baseline da v1.
+# Regras em docs/adr/0006-regras-do-gate.md. O job falha quando o gate reprova (código 1) e
+# quando ele não consegue rodar (código 2), inclusive se o ambiente não subir.
+name: gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Subir o ambiente
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+
+      - name: Gate
+        run: python3 evals/gate.py
+
+      - name: Logs dos serviços (em falha)
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Derrubar o ambiente
+        if: always()
+        run: docker compose down -v
