@@ -67,7 +67,7 @@ A parte 2 mostra que o problema não é só de identidade: mesmo para a pessoa c
 
 ## Correção
 
-ADR: a definir (chave e política do cache de respostas).
+[ADR 0002 — Chave e política do cache de respostas](../adr/0002-chave-e-politica-do-cache.md). O `/ask` decide no começo se a pergunta é pessoal (`X-Employee-Id` presente e `hr.is_personal`); uma pergunta pessoal não lê nem grava nos caches exato e semântico, busca os dados atuais no `hr-fake` e vai ao modelo. As perguntas de política continuam sendo servidas do cache dentro da empresa.
 
 ## Itens da suíte
 
