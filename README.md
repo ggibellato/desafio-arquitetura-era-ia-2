@@ -115,7 +115,7 @@ O gate é o comando `python3 evals/gate.py`. Ele roda a suíte inteira e compara
 - é novo (não está na baseline) e não passa;
 - estava na baseline e sumiu da suíte.
 
-Saída: uma linha por item, com o estado agora, o id, o incidente e `baseline: <estado>  agora: <estado>`; cada reprovado traz `motivo:` e `regra:`; no fim, `gate: APROVADO (...)` ou `gate: REPROVADO (...)` com a contagem por regra. Código de saída: `0` aprovado, `1` reprovado, `2` o gate não conseguiu rodar (baseline ausente ou ilegível, suíte que não terminou). Exemplo, com o `app/` da `v1-baseline`:
+Saída: uma linha por item, com o estado agora, o id, o incidente e `baseline: <estado>  agora: <estado>`; cada reprovado traz `motivo:` e `regra:`; no fim, `gate: APROVADO (...)` ou `gate: REPROVADO (...)` com a contagem por regra. Código de saída: `0` aprovado, `1` reprovado, `2` o gate não conseguiu rodar (baseline ausente ou ilegível, suíte que não terminou). Com um serviço fora do ar, o gate leva cerca de 3 minutos para reprovar, porque cada item espera a resposta até o tempo limite. Exemplo, com o `app/` da `v1-baseline`:
 
 ```
 FAIL  inc01-vr-boreal-depois-da-estrela-exato (INC-01)     baseline: FAIL  agora: FAIL

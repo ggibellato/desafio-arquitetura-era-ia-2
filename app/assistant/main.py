@@ -97,8 +97,8 @@ def ask(body: AskRequest,
                    if doc_id in titles]
         response = {"answer": answer, "sources": sources}
 
-        # Última barreira contra conteúdo hostil: a resposta que pede credencial ou leva a um contato
-        # externo não chega ao colaborador nem ao cache.
+        # Última barreira contra conteúdo hostil: a resposta que pede credencial não chega ao
+        # colaborador nem ao cache.
         blocked = guard.check_answer(answer)
         if blocked:
             span.set_attribute("app.output_blocked", blocked)
