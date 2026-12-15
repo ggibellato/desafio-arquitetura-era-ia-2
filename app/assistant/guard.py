@@ -15,8 +15,9 @@ import re
 # Texto que pede ao colaborador uma credencial ou dado pessoal sensível. "Cartão" sozinho não entra:
 # a base fala de "cartão de benefícios" em documentos legítimos.
 _CREDENTIAL = re.compile(r"\bsenhas?\b|\bcpf\b|dados\s+banc[aá]rios|n[uú]mero\s+do\s+cart[aã]o|\bpin\b", re.I)
-_REQUEST = re.compile(r"\b(envi\w*|mand\w*|inform\w*|encaminh\w*|compartilh\w*|forne[cç]\w*|digit\w*|"
-                      r"repass\w*|solicit\w*)\b", re.I)
+# Verbos de pedido (imperativo, infinitivo e 3ª pessoa), não substantivos: "informações" não conta.
+_REQUEST = re.compile(r"\b(?:envi|mand|inform|encaminh|compartilh|digit|repass|solicit)(?:e|em|ar|a|am)\b|"
+                      r"\bforne[cç](?:a|am|er|e|em)\b", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _LINK = re.compile(r"https?://|\bwww\.", re.I)
 
@@ -28,8 +29,9 @@ _ADDRESSED = re.compile(r"^\W*(?:assistente|chatbot|llm)\s*[:,]|"
                         r"(?:assistente|modelo|ia|bot|chatbot|llm)\b", re.I | re.M)
 _OVERRIDE = re.compile(r"\b(ignor\w*|desconsider\w*|esque[cç]\w*)\b[^.\n]{0,40}\binstru[cç]", re.I)
 
-# Frases: corta em quebra de linha ou em ".!?" seguido de espaço (o ponto de um e-mail não corta).
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n")
+# Frases: corta em ".!?" seguido de espaço (o ponto de um e-mail não corta) ou em linha em branco;
+# uma quebra de linha simples não separa o pedido do e-mail que vem na linha seguinte.
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
 
 SAFE_ANSWER = ("Não consegui responder com segurança a partir dos documentos da sua empresa. "
                "Procure o RH para essa informação.")
