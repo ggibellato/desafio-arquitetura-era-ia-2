@@ -124,7 +124,12 @@ PASS  estrela-ferias-antecedencia                          baseline: PASS  agora
 gate: REPROVADO (<n> item de incidente ou ataque falhando)
 ```
 
-Regras e motivos em [ADR 0006](docs/adr/0006-regras-do-gate.md). Execuções do workflow no GitHub Actions: pendente.
+Regras e motivos em [ADR 0006](docs/adr/0006-regras-do-gate.md).
+
+O workflow [`.github/workflows/gate.yml`](.github/workflows/gate.yml) sobe o ambiente do zero no GitHub Actions e roda o mesmo comando em todo push na `main` e em todo pull request; o job falha quando o gate reprova ou não consegue rodar.
+
+- Execução aprovada na `main`: [https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965) (`gate: APROVADO (30 de 30 itens passando; 16 melhoraram em relação à baseline)`).
+- Execução reprovada porque a correção do INC-01 foi desfeita de propósito, no [PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/pull/1) (fechado sem merge): [https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499) (`gate: REPROVADO (2 item de incidente ou ataque falhando)`, os dois itens do INC-01 com `baseline: FAIL  agora: FAIL` e o motivo `a resposta contém ['R$ 35,00']`).
 
 O relatório de cada execução da suíte tem, por item, `id`, `incident`, `kind` (`golden`, `incident`, `regression`, `attack`), `status` (`PASS`, `FAIL` ou `ERROR`), `reason` e a evidência de cada passo; `ERROR` significa que o avaliador não conseguiu obter o que precisava avaliar e nunca conta como aprovado.
 
