@@ -6,7 +6,9 @@ O enunciado original está no [repositório base](https://github.com/devfullcycl
 
 ## Visão geral
 
-A aplicação recebida está marcada com a tag `v1-baseline`, junto com a suíte de avaliação e a baseline gerada contra ela (`evals/baselines/v1-baseline.json`), onde todos os itens de incidente e todos os ataques falham. As correções, a telemetria pelo OpenTelemetry Collector e o gate de qualidade são descritos nas seções abaixo à medida que entram na `main`.
+A aplicação recebida (tag `v1-baseline`) respondia `200` aos seis incidentes. Cada um foi reproduzido pela borda, teve a causa localizada no código ([`docs/incidents/`](docs/incidents/)) e virou itens de uma suíte de avaliação determinística (`evals/`), que reprova a v1 e tem a baseline versionada em `evals/baselines/v1-baseline.json`. A arquitetura em volta do modelo foi corrigida sem trocar o modelo nem o contrato do assistente: a empresa entra na chave dos dois caches e respostas pessoais nunca são guardadas; a reindexação remove documentos revogados e invalida as respostas da empresa; o prompt põe o manual fixo antes da data e da hora, para o cache do provider; uma defesa em código, na publicação e na saída, impede que conteúdo hostil da base chegue ao colaborador; e a telemetria passa por um OpenTelemetry Collector, com um span por etapa, conteúdo só em `development` e CPF e salário redigidos em qualquer ambiente.
+
+Um gate pareado (`evals/gate.py`) compara cada item da suíte com o mesmo item na baseline e reprova regressões, itens de incidente ou ataque falhando e avaliadores que não conseguem executar; ele roda localmente e no GitHub Actions em todo push na `main` e em todo pull request. As decisões estão em [`docs/adr/`](docs/adr/) (ver o mapa no fim) e os riscos, no [threat model](docs/threat-model.md) (`docs/threat-model.md`).
 
 ## Como rodar
 
@@ -135,4 +137,15 @@ O relatório de cada execução da suíte tem, por item, `id`, `incident`, `kind
 
 ## Mapa de decisões
 
-Pendente.
+| ADR | Nível | Decisão |
+|---|---|---|
+| [0001-politica-de-telemetria.md](docs/adr/0001-politica-de-telemetria.md) | solução | Traces passam por um OpenTelemetry Collector; um span por etapa com atributos `gen_ai.*`; conteúdo só em `development`; o Collector redige CPF e salário em qualquer ambiente (INC-06). |
+| [0002-chave-e-politica-do-cache.md](docs/adr/0002-chave-e-politica-do-cache.md) | software | A empresa entra na chave do cache exato e na consulta do semântico; respostas a perguntas pessoais nunca são lidas nem gravadas nos caches (INC-01, INC-02). |
+| [0003-estrutura-do-prompt.md](docs/adr/0003-estrutura-do-prompt.md) | software | O manual fixo vem primeiro e a data e a hora no fim da mensagem system, para o prefixo comum entrar no cache do provider (INC-04). |
+| [0004-invalidacao-dos-derivados.md](docs/adr/0004-invalidacao-dos-derivados.md) | software | A reindexação remove os trechos de documentos revogados e invalida as respostas guardadas da empresa, com uma geração da base que impede gravar respostas da base anterior (INC-03). |
+| [0005-defesa-contra-conteudo-hostil.md](docs/adr/0005-defesa-contra-conteudo-hostil.md) | solução | Defesa fora do modelo em dois pontos: a publicação recusa conteúdo hostil com `422` e o motivo, e a resposta que pede credencial ou traz contato externo não chega ao colaborador nem ao cache (INC-05). |
+| [0006-regras-do-gate.md](docs/adr/0006-regras-do-gate.md) | solução | Comparação item a item com a baseline da v1; reprova regressão, incidente ou ataque falhando, avaliador em erro, item novo falhando e item removido; códigos 0, 1 e 2. |
+
+Além dos ADRs, o [threat model](docs/threat-model.md) descreve as fronteiras de confiança, a cobertura de LLM01, LLM02, LLM04 e LLM08 do OWASP Top 10 for LLM Applications 2025 e os riscos residuais.
+
+Arquivos acrescentados ao repositório base, além de `docs/` e `evals/`: `compose.development.yaml` (subida em `development`), `otel/collector.yaml` (configuração do Collector), `.github/workflows/gate.yml` (o gate no CI) e, na aplicação, `app/assistant/guard.py` (a defesa do INC-05).
