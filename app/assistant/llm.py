@@ -18,7 +18,7 @@ def chat(messages: list[dict]) -> tuple[str, dict]:
         span.set_attribute("gen_ai.operation.name", "chat")
         span.set_attribute("gen_ai.request.model", config.CHAT_MODEL)
         # Mensagens enviadas (system e user) no formato das GenAI semantic conventions.
-        telemetry.capture(span, "gen_ai.input.messages", json.dumps(
+        telemetry.capture(span, "gen_ai.input.messages", lambda: json.dumps(
             [{"role": m["role"], "parts": [{"type": "text", "content": m["content"]}]} for m in messages],
             ensure_ascii=False))
         response = _client.post("/chat/completions", json={"model": config.CHAT_MODEL, "messages": messages})

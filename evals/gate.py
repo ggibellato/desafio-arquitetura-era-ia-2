@@ -22,6 +22,7 @@ Usa só a biblioteca padrão do Python.
 
 import json
 import subprocess
+from collections import Counter
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -78,7 +79,7 @@ def main() -> int:
     current = run_suite()
 
     print("\n== comparação com a baseline (v1-baseline)", flush=True)
-    failed: dict[str, list[str]] = {}
+    failed: Counter[str] = Counter()
     improved = 0
     for item_id in [*current, *(i for i in baseline if i not in current)]:
         now, base = current.get(item_id), baseline.get(item_id)
@@ -90,20 +91,19 @@ def main() -> int:
         shown = "FAIL" if after == "AUSENTE" else after
         print(f"{shown:5} {label:52} baseline: {before:5} agora: {after}")
         if rule:
-            failed.setdefault(rule, []).append(item_id)
+            failed[rule] += 1
             if now:
                 print(f"      motivo: {now['reason']}")
             print(f"      regra: {rule}")
         elif before == "FAIL" and after == "PASS":
             improved += 1
 
-    total = len(current)
-    passed = sum(1 for i in current.values() if i["status"] == "PASS")
     if failed:
-        parts = ", ".join(f"{len(ids)} {rule}" for rule, ids in failed.items())
+        parts = ", ".join(f"{n} {rule}" for rule, n in failed.items())
         print(f"\ngate: REPROVADO ({parts})")
         return 1
-    print(f"\ngate: APROVADO ({passed} de {total} itens passando; {improved} melhoraram em relação à baseline)")
+    passed = sum(1 for i in current.values() if i["status"] == "PASS")
+    print(f"\ngate: APROVADO ({passed} de {len(current)} itens passando; {improved} melhoraram em relação à baseline)")
     return 0
 
 

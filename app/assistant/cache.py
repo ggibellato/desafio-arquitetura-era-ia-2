@@ -37,18 +37,19 @@ def put_exact(tenant_id: str, question: str, response: dict) -> None:
 
 
 def get_semantic(tenant_id: str, embedding: list[float]) -> tuple[dict, float] | None:
-    with telemetry.tracer.start_as_current_span("cache.semantic_lookup") as span:
-        with db.connect() as conn:
-            row = conn.execute(
-                "SELECT response, 1 - (embedding <=> %s::vector) AS similarity FROM semantic_cache "
-                "WHERE tenant_id = %s ORDER BY embedding <=> %s::vector LIMIT 1",
-                (db.vector_literal(embedding), tenant_id, db.vector_literal(embedding)),
-            ).fetchone()
-        hit = bool(row and row[1] >= config.SEMANTIC_CACHE_THRESHOLD)
+    vector = db.vector_literal(embedding)
+    with telemetry.tracer.start_as_current_span("cache.semantic_lookup") as span, db.connect() as conn:
+        row = conn.execute(
+            "SELECT response, 1 - (embedding <=> %s::vector) AS similarity FROM semantic_cache "
+            "WHERE tenant_id = %s ORDER BY embedding <=> %s::vector LIMIT 1",
+            (vector, tenant_id, vector),
+        ).fetchone()
+        similarity = float(row[1]) if row else None
+        hit = similarity is not None and similarity >= config.SEMANTIC_CACHE_THRESHOLD
         span.set_attribute("app.cache.hit", hit)
-        if row:
-            span.set_attribute("app.cache.best_similarity", float(row[1]))
-    return (row[0], float(row[1])) if hit else None
+        if similarity is not None:
+            span.set_attribute("app.cache.best_similarity", similarity)
+    return (row[0], similarity) if hit else None
 
 
 def put_semantic(tenant_id: str, question: str, embedding: list[float], response: dict) -> None:

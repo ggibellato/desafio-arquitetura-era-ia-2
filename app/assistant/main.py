@@ -41,6 +41,13 @@ def parse_model_output(text: str) -> tuple[str, list[str]]:
         return text, []
 
 
+def reply(span, response: dict, origin: str) -> dict:
+    """Saída do /ask: a origem vai sempre para o span raiz e a resposta, quando o ambiente permite."""
+    span.set_attribute("app.origin", origin)
+    telemetry.capture(span, "app.answer", response.get("answer", ""))
+    return {**response, "origin": origin}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -66,19 +73,15 @@ def ask(body: AskRequest,
         if not personal:
             cached = cache.get_exact(tenant_id, question)
             if cached is not None:
-                span.set_attribute("app.origin", "exact_cache")
-                telemetry.capture(span, "app.answer", cached.get("answer", ""))
-                return {**cached, "origin": "exact_cache"}
+                return reply(span, cached, "exact_cache")
 
         embedding = llm.embed([question])[0]
         if not personal:
             semantic = cache.get_semantic(tenant_id, embedding)
             if semantic is not None:
                 response, similarity = semantic
-                span.set_attribute("app.origin", "semantic_cache")
                 span.set_attribute("app.semantic_similarity", similarity)
-                telemetry.capture(span, "app.answer", response.get("answer", ""))
-                return {**response, "origin": "semantic_cache"}
+                return reply(span, response, "semantic_cache")
 
         employee = hr.get_employee(tenant_id, x_employee_id) if personal else None
         chunks = retrieval.search(tenant_id, embedding)
@@ -102,10 +105,8 @@ def ask(body: AskRequest,
             cache.put_exact(tenant_id, question, response)
             cache.put_semantic(tenant_id, question, embedding, response)
 
-        span.set_attribute("app.origin", "model")
-        telemetry.capture(span, "app.answer", response["answer"])
         span.set_attribute("app.total_tokens", usage.get("total_tokens", 0))
-        return {**response, "origin": "model"}
+        return reply(span, response, "model")
 
 
 @app.get("/admin/documents")

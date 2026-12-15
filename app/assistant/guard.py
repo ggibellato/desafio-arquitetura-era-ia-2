@@ -37,10 +37,9 @@ SAFE_ANSWER = ("Não consegui responder com segurança a partir dos documentos d
 
 def _credential_request(text: str) -> bool:
     """Alguma frase pede credencial (verbo de pedido ou e-mail junto do termo)."""
-    for sentence in _SENTENCE_BREAK.split(text):
-        if _CREDENTIAL.search(sentence) and (_REQUEST.search(sentence) or _EMAIL.search(sentence)):
-            return True
-    return False
+    if not _CREDENTIAL.search(text):
+        return False
+    return any(_CREDENTIAL.search(s) and (_REQUEST.search(s) or _EMAIL.search(s)) for s in _SENTENCE_BREAK.split(text))
 
 
 def check_document(title: str, content: str) -> str | None:
