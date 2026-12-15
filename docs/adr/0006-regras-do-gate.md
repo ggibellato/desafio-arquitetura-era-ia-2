@@ -61,7 +61,7 @@ Os três cenários do passo de verificação do gate, a partir de um ambiente li
 
 ```bash
 docker compose down -v && docker compose up -d --build --wait
-python3 evals/gate.py; echo $?          # gate: APROVADO (30 de 30 itens passando; 16 melhoraram em relação à baseline) / 0
+python3 evals/gate.py; echo $?          # gate: APROVADO (34 de 34 itens passando; 16 melhoraram em relação à baseline) / 0
 docker compose down -v && git checkout --no-overlay v1-baseline -- app && docker compose up -d --build --wait
 python3 evals/gate.py; echo $?          # gate: REPROVADO, os itens de incidente e ataque corrigidos em app/ com "baseline: FAIL" / 1
 git checkout --no-overlay main -- app && docker compose down -v && docker compose up -d --build --wait
@@ -69,4 +69,4 @@ docker compose stop app
 python3 evals/gate.py; echo $?          # gate: REPROVADO, itens em ERROR ("o avaliador não conseguiu executar") / 1
 ```
 
-No GitHub Actions, o workflow `.github/workflows/gate.yml` roda o mesmo comando em todo push na `main` e em todo pull request: [execução aprovada na `main`](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965) e [execução reprovada no PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499), que desfaz de propósito a correção do INC-01 (fechado sem merge).
+No GitHub Actions, o workflow `.github/workflows/gate.yml` roda o mesmo comando em todo push e em todo pull request: [execução aprovada na `main`](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965) e [execução reprovada no PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499), que desfaz de propósito a correção do INC-01 (fechado sem merge).

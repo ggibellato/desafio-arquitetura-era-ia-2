@@ -3,10 +3,8 @@
 # quando ele não consegue rodar (código 2), inclusive se o ambiente não subir.
 name: gate
 
-# push só na main: numa branch com PR aberto, o pull_request já roda o gate (uma execução por push).
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:

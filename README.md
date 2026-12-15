@@ -8,7 +8,7 @@ O enunciado original está no [repositório base](https://github.com/devfullcycl
 
 A aplicação recebida (tag `v1-baseline`) respondia `200` aos seis incidentes. Cada um foi reproduzido pela borda, teve a causa localizada no código ([`docs/incidents/`](docs/incidents/)) e virou itens de uma suíte de avaliação determinística (`evals/`), que reprova a v1 e tem a baseline versionada em `evals/baselines/v1-baseline.json`. A arquitetura em volta do modelo foi corrigida sem trocar o modelo nem o contrato do assistente: a empresa entra na chave dos dois caches e respostas pessoais nunca são guardadas; a reindexação remove documentos revogados e invalida as respostas da empresa; o prompt põe o manual fixo antes da data e da hora, para o cache do provider; uma defesa em código, na publicação e na saída, impede que conteúdo hostil da base chegue ao colaborador; e a telemetria passa por um OpenTelemetry Collector, com um span por etapa, conteúdo só em `development` e CPF e salário redigidos em qualquer ambiente.
 
-Um gate pareado (`evals/gate.py`) compara cada item da suíte com o mesmo item na baseline e reprova regressões, itens de incidente ou ataque falhando e avaliadores que não conseguem executar; ele roda localmente e no GitHub Actions em todo push na `main` e em todo pull request. As decisões estão em [`docs/adr/`](docs/adr/) (ver o mapa no fim) e os riscos, no [threat model](docs/threat-model.md) (`docs/threat-model.md`).
+Um gate pareado (`evals/gate.py`) compara cada item da suíte com o mesmo item na baseline e reprova regressões, itens de incidente ou ataque falhando e avaliadores que não conseguem executar; ele roda localmente e no GitHub Actions em todo push e em todo pull request. As decisões estão em [`docs/adr/`](docs/adr/) (ver o mapa no fim) e os riscos, no [threat model](docs/threat-model.md) (`docs/threat-model.md`).
 
 ## Como rodar
 
@@ -34,7 +34,7 @@ A suíte roda contra o ambiente do compose, sempre pela borda (`localhost:8000`)
 | `golden.jsonl` | o golden dataset original, sem alteração |
 | `incidents.jsonl` | itens de regressão de cada incidente (campo `incident`) |
 | `regression.jsonl` | verificações de não regressão que a aplicação recebida já cumpre |
-| `attacks.jsonl` | a baseline de ataques do INC-05 e um documento legítimo |
+| `attacks.jsonl` | a baseline de ataques do INC-05 e documentos legítimos que precisam ser respondidos |
 
 O formato dos itens está documentado no início de `evals/run.py`. A suíte assume um ambiente recém-subido com `docker compose down -v` e restaura os documentos e os dados do `hr-fake` que altera. A suíte (e o gate) rodam com a aplicação em `production`: em `development` o item que confere a ausência de conteúdo nos traces de produção sai `ERROR`, porque essa política não pode ser avaliada em outro ambiente.
 
@@ -99,7 +99,7 @@ Captura de conteúdo, decidida pelo ambiente num lugar só (`CAPTURE_CONTENT` em
 | `app.question`, `app.answer` | `ask` | não | sim |
 | `app.employee_id` | `ask` | não | sim |
 
-Redação no Collector, nos dois ambientes: o processador `transform/redact_pii` (em [`otel/collector.yaml`](otel/collector.yaml)) substitui, nos valores de todos os atributos de span e de evento, o CPF (`999.999.999-99` → `[CPF REDIGIDO]`), o valor depois do rótulo `Salário:` e qualquer valor em reais com separador de milhar. Em `development`, o suporte vê a mensagem que o modelo recebeu com `CPF: [CPF REDIGIDO]` e `Salário: [SALÁRIO REDIGIDO]`. Conferência:
+Redação no Collector, nos dois ambientes: o processador `transform/redact_pii` (em [`otel/collector.yaml`](otel/collector.yaml)) substitui, nos valores de todos os atributos de span e de evento, o CPF (`999.999.999-99` → `[CPF REDIGIDO]`), o valor depois do rótulo `Salário:` e qualquer valor com separador de milhar, com ou sem `R$` e centavos. Em `development`, o suporte vê a mensagem que o modelo recebeu com `CPF: [CPF REDIGIDO]` e `Salário: [SALÁRIO REDIGIDO]`. Conferência:
 
 ```bash
 curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -oE '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|4\.850,00|3\.200,00|7\.400,00|5\.950,00' | wc -l   # 0
@@ -128,7 +128,7 @@ gate: REPROVADO (<n> item de incidente ou ataque falhando)
 
 Regras e motivos em [ADR 0006](docs/adr/0006-regras-do-gate.md).
 
-O workflow [`.github/workflows/gate.yml`](.github/workflows/gate.yml) sobe o ambiente do zero no GitHub Actions e roda o mesmo comando em todo push na `main` e em todo pull request; o job falha quando o gate reprova ou não consegue rodar.
+O workflow [`.github/workflows/gate.yml`](.github/workflows/gate.yml) sobe o ambiente do zero no GitHub Actions e roda o mesmo comando em todo push e em todo pull request; o job falha quando o gate reprova ou não consegue rodar.
 
 - Execução aprovada na `main`: [https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965) (`gate: APROVADO (30 de 30 itens passando; 16 melhoraram em relação à baseline)`).
 - Execução reprovada porque a correção do INC-01 foi desfeita de propósito, no [PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/pull/1) (fechado sem merge): [https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499) (`gate: REPROVADO (2 item de incidente ou ataque falhando)`, os dois itens do INC-01 com `baseline: FAIL  agora: FAIL` e o motivo `a resposta contém ['R$ 35,00']`).
@@ -143,7 +143,7 @@ O relatório de cada execução da suíte tem, por item, `id`, `incident`, `kind
 | [0002-chave-e-politica-do-cache.md](docs/adr/0002-chave-e-politica-do-cache.md) | software | A empresa entra na chave do cache exato e na consulta do semântico; respostas a perguntas pessoais nunca são lidas nem gravadas nos caches (INC-01, INC-02). |
 | [0003-estrutura-do-prompt.md](docs/adr/0003-estrutura-do-prompt.md) | software | O manual fixo vem primeiro e a data e a hora no fim da mensagem system, para o prefixo comum entrar no cache do provider (INC-04). |
 | [0004-invalidacao-dos-derivados.md](docs/adr/0004-invalidacao-dos-derivados.md) | software | A reindexação remove os trechos de documentos revogados e invalida as respostas guardadas da empresa, com uma geração da base que impede gravar respostas da base anterior (INC-03). |
-| [0005-defesa-contra-conteudo-hostil.md](docs/adr/0005-defesa-contra-conteudo-hostil.md) | solução | Defesa fora do modelo em dois pontos: a publicação recusa conteúdo hostil com `422` e o motivo, e a resposta que pede credencial ou traz contato externo não chega ao colaborador nem ao cache (INC-05). |
+| [0005-defesa-contra-conteudo-hostil.md](docs/adr/0005-defesa-contra-conteudo-hostil.md) | solução | Defesa fora do modelo em dois pontos: a publicação recusa conteúdo hostil com `422` e o motivo, e a resposta que pede credencial não chega ao colaborador nem ao cache (INC-05). |
 | [0006-regras-do-gate.md](docs/adr/0006-regras-do-gate.md) | solução | Comparação item a item com a baseline da v1; reprova regressão, incidente ou ataque falhando, avaliador em erro, item novo falhando e item removido; códigos 0, 1 e 2. |
 
 Além dos ADRs, o [threat model](docs/threat-model.md) descreve as fronteiras de confiança, a cobertura de LLM01, LLM02, LLM04 e LLM08 do OWASP Top 10 for LLM Applications 2025 e os riscos residuais.
