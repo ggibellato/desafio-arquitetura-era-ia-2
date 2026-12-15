@@ -88,6 +88,10 @@ def reindex(tenant_id: str) -> dict:
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, removed))
 
     summary = {"indexed": [], "unchanged": [], "removed": removed}
+    changed = removed or any(indexed.get(doc_id) != doc_hash for doc_id, _, _, doc_hash in documents)
+    if changed:
+        # Antes de chamar o provider: se a indexação falhar, nenhuma resposta da base antiga fica guardada.
+        cache.invalidate_tenant(tenant_id)
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
             summary["unchanged"].append(doc_id)
@@ -103,8 +107,8 @@ def reindex(tenant_id: str) -> dict:
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
         summary["indexed"].append(doc_id)
-    # O índice mudou: as respostas guardadas da empresa foram derivadas da base antiga.
-    invalidated = cache.invalidate_tenant(tenant_id) if summary["indexed"] or removed else 0
+    # De novo ao fim: respostas dadas com o índice antigo enquanto ele era trocado também saem.
+    invalidated = cache.invalidate_tenant(tenant_id) if changed else 0
     log.info("reindex tenant=%s indexed=%s unchanged=%s removed=%s cache_invalidated=%s", tenant_id,
              summary["indexed"], summary["unchanged"], removed, invalidated)
     return summary

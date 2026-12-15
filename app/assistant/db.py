@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS answer_cache (
     PRIMARY KEY (tenant_id, cache_key)
 );
 
+-- Geração da base de cada empresa: muda a cada reindexação que altera o índice. Uma resposta só
+-- entra no cache se a geração lida antes da busca ainda for a atual.
+CREATE TABLE IF NOT EXISTS knowledge_generation (
+    tenant_id  TEXT PRIMARY KEY,
+    generation BIGINT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS semantic_cache (
     id         BIGSERIAL PRIMARY KEY,
     tenant_id  TEXT NOT NULL,

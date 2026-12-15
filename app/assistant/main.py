@@ -84,6 +84,9 @@ def ask(body: AskRequest,
                 return reply(span, response, "semantic_cache")
 
         employee = hr.get_employee(tenant_id, x_employee_id) if personal else None
+        # A base pode mudar enquanto o modelo responde: a geração lida aqui decide se a resposta
+        # ainda pode ir para o cache.
+        seen_generation = cache.generation(tenant_id)
         chunks = retrieval.search(tenant_id, embedding)
         messages = build_messages(tenant_id, question, chunks, employee)
         text, usage = llm.chat(messages)
@@ -102,8 +105,8 @@ def ask(body: AskRequest,
             response = {"answer": guard.SAFE_ANSWER, "sources": []}
 
         if not personal and not blocked:
-            cache.put_exact(tenant_id, question, response)
-            cache.put_semantic(tenant_id, question, embedding, response)
+            stored = cache.store(tenant_id, question, embedding, response, seen_generation)
+            span.set_attribute("app.cache.stored", stored)
 
         span.set_attribute("app.total_tokens", usage.get("total_tokens", 0))
         return reply(span, response, "model")

@@ -28,6 +28,7 @@ Respostas guardadas, quando a base de uma empresa muda:
 - **Índice:** `reindex()` deixa `chunks` igual a `documents`: indexa os novos ou alterados, pula os sem mudança (mesmo `content_hash`) e apaga os trechos de documentos removidos. O resultado da publicação e da remoção passa a informar `removed`. Rodar de novo não muda nada.
 - **Respostas guardadas:** opção 1. Ao fim de toda reindexação que indexou ou removeu algum documento, `cache.invalidate_tenant()` apaga as respostas daquela empresa em `answer_cache` e `semantic_cache`. A reindexação é o único ponto por onde a base muda (publicação, remoção e carga inicial passam por ela), então a regra vale para os três casos.
   - A opção 2 tem o mesmo efeito para o cache (nada da empresa sobrevive a uma publicação), mas deixa as linhas velhas no banco e obriga cada pergunta a ler a versão atual.
+  - **Concorrência e falha.** Cada empresa tem uma geração da base (`knowledge_generation`). A invalidação incrementa a geração e apaga os caches na mesma transação; o `/ask` lê a geração antes de buscar os trechos e só grava a resposta no cache (`cache.store`) se ela ainda for a atual, travando a linha da geração até o fim da gravação. Assim, uma pergunta que buscou os trechos antes de uma publicação e termina depois dela responde ao colaborador, mas não guarda a resposta velha. A reindexação invalida antes de chamar o provider (se o embedding falhar, nenhuma resposta da base antiga fica guardada) e de novo ao fim (o que foi respondido com o índice antigo enquanto ele era trocado também sai).
   - A opção 3 preserva mais cache, mas erra quando um documento é **incluído**: ele pode mudar a resposta de qualquer pergunta (um "não encontrei" guardado, por exemplo), e nenhuma resposta guardada depende dele ainda.
 
 ## Consequências
@@ -36,6 +37,8 @@ Respostas guardadas, quando a base de uma empresa muda:
 - Melhor: a invalidação é por empresa. Medido: uma publicação na Estrela apagou só as respostas da Estrela; a mesma pergunta da Boreal continuou vindo do cache.
 - Melhor: republicar um documento sem mudança não invalida nada (a reindexação o marca como `unchanged`).
 - Pior: depois de cada publicação, todas as perguntas daquela empresa voltam a chegar ao modelo uma vez, até o cache se refazer. Publicações do RH são raras perto das perguntas dos colaboradores.
+- Medido: com uma pergunta em andamento durante a publicação da nova versão do `home-office`, a resposta dela (R$ 150,00) não foi para o cache, e a pergunta seguinte recebeu R$ 200,00. Com o provider parado durante a publicação, a rota responde `500`, o cache da empresa é invalidado e as perguntas seguintes vão ao modelo.
+- Pior: se a reindexação falhar (provider fora do ar), o documento fica gravado e o índice continua com a versão anterior até a próxima reindexação bem-sucedida; a rota responde `500`, e publicar de novo o mesmo documento conserta (o hash difere do indexado).
 - Passa a ser necessário: qualquer novo estado derivado da base (outro cache, um resumo) precisa ser invalidado no mesmo ponto, ao fim da reindexação.
 
 ## Evidência
