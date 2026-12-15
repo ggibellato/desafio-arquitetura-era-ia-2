@@ -55,7 +55,7 @@ Respostas pessoais: opção 1. A decisão é tomada no começo do `/ask` (`perso
 - Melhor: o cache continua valendo dentro da empresa; a segunda pergunta de política de outro colaborador não chega ao provider.
 - Melhor: a empresa fica explícita nas linhas do cache, o que permite invalidar por empresa.
 - Pior: uma pergunta igual feita por duas empresas gera duas chamadas ao modelo (é o comportamento correto, porque as respostas são diferentes).
-- Pior: o schema mudou; um volume criado pela versão anterior precisa ser recriado (`docker compose down -v`).
+- Pior: o schema dos caches mudou. Num volume criado pela versão anterior, a aplicação recria `answer_cache` e `semantic_cache` na subida (`db.py`): o conteúdo antigo dos caches é descartado e volta a ser gerado, e documentos e índice ficam como estão.
 - Melhor: o colaborador recebe o próprio dado, e o dado atual; o banco não guarda respostas com dados pessoais.
 - Pior (custo): toda pergunta pessoal chega ao provider, sempre: 1 chamada `embed` (usada na busca de trechos) e 1 chamada `answer` por pergunta, mesmo repetida. Medido: duas repetições da mesma pergunta pessoal geraram 2 chamadas `answer`. As perguntas de política continuam no cache.
 - Risco residual: a detecção de pergunta pessoal é por palavras (`eu`, `meu`, `minha`...). Uma pergunta pessoal sem elas ("Qual o saldo de férias disponível pra mim?") segue o caminho de política: sem dados do colaborador, o modelo responde que não encontrou a informação, e essa resposta vai para o cache. Não vaza dado de ninguém (nenhum dado pessoal entra nela), mas não ajuda; melhorar a detecção está fora do escopo do enunciado.

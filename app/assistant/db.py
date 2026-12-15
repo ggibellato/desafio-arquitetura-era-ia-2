@@ -28,6 +28,18 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+-- Volume criado antes da empresa entrar na chave dos caches: as tabelas de cache são recriadas
+-- (é só cache; as respostas voltam a ser geradas). Ver docs/adr/0002-chave-e-politica-do-cache.md.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'answer_cache')
+       AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_name = 'answer_cache' AND column_name = 'tenant_id') THEN
+        DROP TABLE answer_cache;
+        DROP TABLE IF EXISTS semantic_cache;
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS answer_cache (
     tenant_id  TEXT NOT NULL,
     cache_key  TEXT NOT NULL,
