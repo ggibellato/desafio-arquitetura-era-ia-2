@@ -61,7 +61,7 @@ O identificador do colaborador (`app.employee_id`), que a aplicação recebida p
 
 Como o Collector redige CPF e salário:
 
-1. Processador `transform` (OTTL `replace_all_patterns`) sobre os valores de todos os atributos de span e de evento: CPF pelo formato, salário pelo rótulo `Salário:` e por qualquer valor em reais com separador de milhar.
+1. Processador `transform` (OTTL `replace_all_patterns`) sobre os valores de todos os atributos de span e de evento: CPF pelo formato, salário pelo rótulo `Salário:` e por qualquer valor com separador de milhar, com ou sem `R$` e centavos.
 2. O mesmo processador, redigindo qualquer valor em reais.
 3. Processador `redaction`, com `blocked_values`.
 4. Redigir só na aplicação.
@@ -89,7 +89,7 @@ Como o Collector redige CPF e salário:
 
 - **Ambiente:** override `compose.development.yaml` (`APP_ENV: development`). `docker compose up -d --wait` sobe ou volta a `production`; `docker compose -f compose.yaml -f compose.development.yaml up -d --wait` sobe em `development`. O ambiente fica escrito num arquivo versionado, e nenhuma variável esquecida no shell ou no `.env` troca o ambiente sem aparecer no comando. O arquivo não se chama `compose.override.yaml`, que o compose carrega sozinho e faria o comando padrão subir em `development`.
 - **Captura:** a decisão fica num lugar só: `CAPTURE_CONTENT = APP_ENV == "development"` em `config.py`, aplicada por `telemetry.capture()`, por onde passa todo atributo de conteúdo ou de identificação. Em `development` vão as mensagens enviadas ao modelo em `gen_ai.input.messages` no span `chat` (formato das GenAI semantic conventions, com a data e a hora atuais na mensagem system), a pergunta e a resposta na raiz (`app.question`, `app.answer`, inclusive nas respostas de cache, que não têm span do modelo) e `app.employee_id`. Em `production`, nada disso: a raiz fica com a empresa e a origem. O atributo `app.prompt` deixou de existir.
-- **Redação:** opção 1. O Collector é a última barreira e vale em qualquer ambiente, inclusive para atributos que alguém passe a capturar por engano no futuro; por isso a redação olha todos os atributos, e não uma lista de chaves. CPF vira `[CPF REDIGIDO]`; o valor depois de `Salário:` vira `[SALÁRIO REDIGIDO]`; qualquer `R$` com separador de milhar vira `[VALOR REDIGIDO]`. Os valores de política da base de conhecimento ficam abaixo de R$ 1.000 (de R$ 35,00 a R$ 900,00), então o suporte continua vendo, em `development`, os valores de benefício que investiga.
+- **Redação:** opção 1. O Collector é a última barreira e vale em qualquer ambiente, inclusive para atributos que alguém passe a capturar por engano no futuro; por isso a redação olha todos os atributos, e não uma lista de chaves. CPF vira `[CPF REDIGIDO]`; o valor depois de `Salário:` vira `[SALÁRIO REDIGIDO]`; qualquer valor com separador de milhar, com ou sem `R$` e centavos, vira `[VALOR REDIGIDO]` (o colaborador pode digitar o próprio salário na pergunta: "meu salário de 4.850,00"). Os valores de política da base de conhecimento ficam abaixo de R$ 1.000 (de R$ 35,00 a R$ 900,00), então o suporte continua vendo, em `development`, os valores de benefício que investiga.
 
 ## Consequências
 
@@ -102,7 +102,7 @@ Como o Collector redige CPF e salário:
 - Melhor: em `production` o trace não tem conteúdo nem identifica o colaborador; em `development` o suporte vê o que o modelo recebeu, com os rótulos `CPF:` e `Salário:` presentes e os valores redigidos. Atende ao suporte e ao DPO ao mesmo tempo.
 - Melhor: duas barreiras independentes. Se a aplicação passar a capturar um dado pessoal por engano, o Collector ainda redige CPF e salário.
 - Pior: em `production` não dá para filtrar traces por colaborador; para investigar um caso é preciso reproduzir em `development`.
-- Risco residual: a redação é por formato. Um CPF sem pontuação (`41827390561`), um salário abaixo de R$ 1.000 escrito sem o rótulo `Salário:` ou um salário por extenso passariam. Neste sistema, CPF e salário só entram no prompt pelo bloco do colaborador, que usa o formato pontuado e o rótulo, e o `hr-fake` guarda os salários como `R$ x.xxx,xx`.
+- Risco residual: a redação é por formato. Um CPF sem pontuação (`41827390561`), um salário abaixo de R$ 1.000 escrito sem o rótulo `Salário:` , um salário sem pontuação (`4850`) ou por extenso passariam. Neste sistema, fora o que o colaborador digitar, CPF e salário só entram no prompt pelo bloco do colaborador, que usa o formato pontuado e o rótulo, e o `hr-fake` guarda os salários como `R$ x.xxx,xx`.
 - Pior: a redação também atinge um valor de política com milhar, se um dia existir (vira `[VALOR REDIGIDO]` no trace; a resposta ao colaborador não muda).
 - Passa a ser necessário vigiar os logs do Collector (`docker compose logs otel-collector`).
 - A configuração é montada como pasta (`./otel:/etc/otel:ro`), e não como arquivo único: no Docker Desktop, uma montagem de arquivo único fica presa ao arquivo antigo quando um editor salva criando um arquivo novo, e o Collector deixa de subir (`no such file or directory`) ao ser recriado.
