@@ -69,4 +69,4 @@ docker compose stop app
 python3 evals/gate.py; echo $?          # gate: REPROVADO, itens em ERROR ("o avaliador não conseguiu executar") / 1
 ```
 
-No GitHub Actions, o workflow `.github/workflows/gate.yml` roda o mesmo comando em todo push e em todo pull request: [execução aprovada na `main`](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486563965) e [execução reprovada no PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499), que desfaz de propósito a correção do INC-01 (fechado sem merge).
+No GitHub Actions, o workflow `.github/workflows/gate.yml` roda o mesmo comando em todo push e em todo pull request: [execução aprovada na `main`](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49547861241) e [execução reprovada no PR #1](https://github.com/ggibellato/desafio-arquitetura-era-ia-2/actions/runs/49486824499), que desfaz de propósito a correção do INC-01 (fechado sem merge).
