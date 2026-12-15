@@ -36,7 +36,7 @@ O que fazer com as respostas a perguntas pessoais:
 
 ## Decisão
 
-Opção 1. A empresa entra nos dois caches pelo mesmo mecanismo, uma coluna `tenant_id`, e toda leitura e gravação recebe a empresa da requisição (`cache.get_exact`, `put_exact`, `get_semantic`, `put_semantic`). No semântico, o filtro vem antes da ordenação por distância, como na busca de trechos: o vizinho mais próximo é procurado só entre as respostas da mesma empresa.
+Opção 1. A empresa entra nos dois caches pelo mesmo mecanismo, uma coluna `tenant_id`, e toda leitura e gravação recebe a empresa da requisição (`cache.get_exact`, `cache.get_semantic` e `cache.store`, que grava nos dois). No semântico, o filtro vem antes da ordenação por distância, como na busca de trechos: o vizinho mais próximo é procurado só entre as respostas da mesma empresa.
 
 - A opção 2 deixaria dois mecanismos diferentes para a mesma regra e a empresa invisível no cache exato.
 - A opção 3 exige criar tabelas a cada empresa nova, com o nome montado a partir de um valor que chega por header.
